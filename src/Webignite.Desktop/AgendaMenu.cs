@@ -29,6 +29,7 @@ public static class AgendaMenu
             lines.Add(new("Make a task…", () => MakeTask(services, calendarEvent)) { Tip = "Opens New task, due that day: you pick where it goes" });
             if (calendarEvent.Start is not null && !DayPlan.IsBlock(calendarEvent))
                 lines.Add(new("Prepare a brief", () => services.Go.Brief(calendarEvent.Id)) { Tip = "Who's coming, their client, the last mails, what's open and owed, and the agenda" });
+            lines.AddRange(MeetingLinks.Menu(services, calendarEvent));
             if (calendarEvent.TaskId is { } taskId && services.Projects.GetTask(taskId) is { } blocked)
                 lines.Add(new($"Open {blocked.Title}", () => services.Go.ProjectTask(taskId)) { Tip = "The task this time is set aside for" });
         }

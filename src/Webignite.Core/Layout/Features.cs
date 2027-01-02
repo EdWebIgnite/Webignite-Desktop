@@ -15,6 +15,7 @@ public enum Feature
     Feedback,
     ProjectLinks,
     TimelinePhases,
+    Sessions,
 }
 
 /// <summary>One feature as Settings lists it: the key it is stored under, its name, a line on what it is, and the assistants' tools that belong to it.</summary>
@@ -35,6 +36,7 @@ public static class FeatureCatalogue
         new(Feature.ClientNeeds, "client-needs", "Needed from the client", "What each project is waiting on from its client, and a mail with the list.", []),
         new(Feature.Forms, "forms", "Forms and surveys", "Forms run for a project in another tool, such as Google Forms: who they're for, when they close, and a summary of the results.", []),
         new(Feature.Feedback, "feedback", "Feedback from the client", "Offers a mail that asks the client how it went when a milestone or phase is done, and keeps their replies and ratings with the project.", []),
+        new(Feature.Sessions, "project-meetings", "Meetings on projects", "A project's meetings with their notes: lines marked as actions become tasks in one step, and the notes go out as a mail.", []),
         new(Feature.Time, "time", "Time", "Log hours with a timer or by hand, see them per client and project, and invoice them.", ["list_time", "log_time"]),
     ];
 

@@ -294,6 +294,9 @@ public sealed record Project : ITracked
     /// <summary>Each time the client was asked how it went, with their reply and rating (<see cref="ProjectFeedback"/>); stamped one by one, as "feedback:{id}".</summary>
     public IReadOnlyList<FeedbackAsk> Feedback { get; init; } = [];
 
+    /// <summary>Its meetings, each with its notes (<see cref="ProjectSessions"/>); stamped one by one, as "session:{id}".</summary>
+    public IReadOnlyList<ProjectSession> Sessions { get; init; } = [];
+
     /// <summary>Its picture in the sidebar and on Home: an icon's name from <see cref="ProjectLooks.Icons"/>.</summary>
     public string Icon { get; init; } = "";
 
@@ -480,6 +483,9 @@ public sealed record ProjectTask : ITracked
 
     /// <summary>Why the checker sent a both-tick to-do back as not done yet, shown to its maker until it's ticked again.</summary>
     public string? SentBack { get; init; }
+
+    /// <summary>The meeting it is an action from (<see cref="ProjectSessions"/>), by id.</summary>
+    public string? SessionId { get; init; }
 
     /// <summary>
     /// Who follows it, as Asana's collaborators, by teammate id: they hear about its comments and changes in
@@ -1274,7 +1280,7 @@ public static class ProjectRules
         ("name", p => p.Name), ("shared", p => p.Shared), ("client", p => p.ClientId), ("status", p => p.Status),
         ("due", p => p.Due), ("notes", p => p.Notes), ("order", p => p.Order),
         ("noteshtml", p => p.NotesHtml), ("links", p => p.Links), ("updates", p => p.Updates), ("customfields", p => p.CustomFields), ("template", p => p.Template),
-        ("for", p => p.For), ("rate", p => p.HourlyRate), ("needsmailed", p => p.NeedsMailed), ("feedback", p => p.Feedback),
+        ("for", p => p.For), ("rate", p => p.HourlyRate), ("needsmailed", p => p.NeedsMailed), ("feedback", p => p.Feedback), ("sessions", p => p.Sessions),
     ];
 
     private static readonly (string Name, Func<Heading, object?> Value)[] HeadingFields =
@@ -1295,7 +1301,7 @@ public static class ProjectRules
         ("repeatof", t => t.RepeatOf), ("repeatfrom", t => t.RepeatFrom), ("backon", t => t.BackOn),
         ("urgent", t => t.Urgent), ("for", t => t.For), ("company", t => t.CompanyId), ("waiting", t => (t.WaitingFor, t.WaitingSince)),
         ("minutes", t => t.Minutes), ("clickup", t => (t.ClickUpId, t.ClickUpUrl)),
-        ("check", t => (t.CheckBy, t.NagMinutes)), ("checked", t => t.Checked), ("sentback", t => t.SentBack),
+        ("check", t => (t.CheckBy, t.NagMinutes)), ("checked", t => t.Checked), ("sentback", t => t.SentBack), ("session", t => t.SessionId),
     ];
 
     // Lists of people (who follows, who liked) are stamped per person, as "follower:{id}", so two people joining
@@ -1314,7 +1320,7 @@ public static class ProjectRules
     [
         (Sets.Person, p => p.People.Select(x => (x.Id, (object)x))), (Sets.Link, p => p.Links.Select(x => (x.Id, (object)x))),
         (Sets.Update, p => p.Updates.Select(x => (x.Id, (object)x))), (Sets.CustomField, p => p.CustomFields.Select(x => (x.Id, (object)x))),
-        (Sets.Feedback, p => p.Feedback.Select(x => (x.Id, (object)x))),
+        (Sets.Feedback, p => p.Feedback.Select(x => (x.Id, (object)x))), (Sets.Session, p => p.Sessions.Select(x => (x.Id, (object)x))),
     ];
 
     /// <summary>The project as saved: who made it, and who changed which field, now.</summary>
@@ -1563,6 +1569,9 @@ public static class Sets
 
     /// <summary>A time the client was asked for feedback (<see cref="Project.Feedback"/>).</summary>
     public const string Feedback = "feedback";
+
+    /// <summary>A meeting of a project (<see cref="Project.Sessions"/>).</summary>
+    public const string Session = "session";
 
     public static string Key(string prefix, string id) => $"{prefix}:{id}";
 

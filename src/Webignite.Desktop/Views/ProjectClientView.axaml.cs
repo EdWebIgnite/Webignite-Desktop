@@ -3,6 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
+using Webignite.Core.Writing;
+using Webignite.Desktop.Controls;
 using Webignite.Desktop.Files;
 using Webignite.Desktop.ViewModels;
 
@@ -47,6 +50,17 @@ public partial class ProjectClientView : UserControl
             }
         });
     }
+
+    // The editor of the meeting whose button was clicked.
+    private static RichTextEditor? NotesOf(object? sender) =>
+        (sender as Control)?.GetVisualAncestors().OfType<ContentControl>().FirstOrDefault(c => c.Content is SessionRow)?
+            .GetVisualDescendants().OfType<RichTextEditor>().FirstOrDefault();
+
+    private void NotesBold(object? sender, RoutedEventArgs e) => NotesOf(sender)?.ToggleBold();
+    private void NotesItalic(object? sender, RoutedEventArgs e) => NotesOf(sender)?.ToggleItalic();
+    private void NotesBullets(object? sender, RoutedEventArgs e) => NotesOf(sender)?.ToggleList(ListKind.Bullet);
+    private void NotesNumbers(object? sender, RoutedEventArgs e) => NotesOf(sender)?.ToggleList(ListKind.Number);
+    private void NotesAction(object? sender, RoutedEventArgs e) => NotesOf(sender)?.ToggleList(ListKind.Check);
 
     private static FormRow? FormAt(object? source) => (source as StyledElement)?.DataContext as FormRow;
 

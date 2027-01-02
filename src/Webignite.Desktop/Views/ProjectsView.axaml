@@ -1233,6 +1233,7 @@
                 <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="14" />
                 <Button.Flyout>
                   <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                    <MenuItem Header="Add a meeting" Command="{Binding AddMeetingCommand}" IsVisible="{Binding HasMeetings}" ToolTip.Tip="With its notes and actions, on the Client tab" />
                     <MenuItem Header="Save as template" Command="{Binding SaveAsTemplateCommand}"
                               ToolTip.Tip="Keep its headings, tasks and subtasks to start other projects from" />
                     <MenuItem Header="Remove the project" Command="{Binding DeleteProjectCommand}" />
@@ -2642,6 +2643,10 @@
                 <Button DockPanel.Dock="Right" Classes="link" Content="Open" Command="{Binding OpenDocumentCommand}" IsVisible="{Binding HasDocument}" Margin="8,0,0,0" />
                 <ComboBox x:Name="DocumentBox" ItemsSource="{Binding Documents}" SelectedItem="{Binding Document, Mode=OneWay}"
                           SelectionChanged="DocumentPicked" HorizontalAlignment="Stretch" ToolTip.Tip="A quote or invoice it's about" />
+              </DockPanel>
+              <DockPanel IsVisible="{Binding HasMeeting}">
+                <Button DockPanel.Dock="Right" Classes="link" Content="Open" Command="{Binding OpenMeetingCommand}" Margin="8,0,0,0" />
+                <TextBlock Text="{Binding MeetingText}" TextWrapping="Wrap" VerticalAlignment="Center" />
               </DockPanel>
               <Border Classes="card" Padding="10,8" IsVisible="{Binding HasMail}">
                 <DockPanel>

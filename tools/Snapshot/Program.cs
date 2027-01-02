@@ -5628,6 +5628,35 @@ SaveLooks("projects");
         Check("A name not in Contacts asks for their email, to add them there too", projectsPage.PeoplePart.IsNewContact);
         Save("projects-overview-add-person");
         projectsPage.PeoplePart.CancelAddCommand.Execute(null);
+        {
+            // Meetings on the Client tab: notes with two actions, and a line for them on Overview.
+            var meetings = projectsPage.ClientPart.Sessions;
+            projectsPage.ClientViewCommand.Execute(null);
+            meetings.StartAddCommand.Execute(null);
+            meetings.Title = "Kick-off";
+            meetings.Day = DateTime.Today.AddDays(-3);
+            meetings.From = "10:00";
+            meetings.Who = "Peter Ashby, Sipho Mokoena";
+            meetings.InDiary = false;
+            meetings.SaveCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            var kickOff = meetings.Past[0];
+            kickOff.ToggleCommand.Execute(null);
+            kickOff.Document = Webignite.Core.Writing.RichText.FromText("We start with the two front rooms.\n- Colours are agreed\n[ ] Order the sample boards\n[ ] Send the floor plans");
+            kickOff.Revision = 1;
+            projectsPage.Keep();
+            Dispatcher.UIThread.RunJobs();
+            Check("A meeting's lines with a box are actions to make into tasks", kickOff.Actions.Count == 2 && kickOff.MakeText == "Make 2 tasks");
+            Save("projects-client");
+            var lookWas = services.Settings.Appearance;
+            services.Settings.Appearance = lookWas with { Theme = Theme.Dark, DarkPalette = DarkPalette.Webignite };
+            Dispatcher.UIThread.RunJobs();
+            Save("projects-client-dark");
+            services.Settings.Appearance = lookWas;
+            services.Projects.Change(site.Id, p => p with { Sessions = [] });
+            projectsPage.OverviewViewCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+        }
         window.Width = 1280;
         // Put the project back for the checks after.
         services.Projects.Change(site.Id, p => p with { People = [] });
